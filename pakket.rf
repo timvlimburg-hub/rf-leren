@@ -1,4 +1,4 @@
-RF1 6
+RF1 7
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -153,13 +153,15 @@ input[type=range]{border:0;padding:0;accent-color:var(--blauw);background:none;h
 </style>
 <nav aria-label="Hoofdmenu"><div><a href="#leren">Leren</a><a href="#oefenen">Oefenen</a><a href="#spectrum">Spectrum</a><a href="#rekenen">Rekenen</a></div></nav>
 <div id="les" role="dialog" aria-modal="true" aria-labelledby="lesnaam" hidden>
-  <div class="lt"><div class="w"><div class="r"><span id="lesnaam"></span><span><button id="terugl">Uitleg</button><button id="dicht">Stoppen</button></span></div><div class="balk"><i id="vg"></i></div></div></div>
+  <div class="lt"><div class="w"><div class="r"><span class="lnm"><button id="vorige" aria-label="Terugkijken naar de vorige stap" hidden>‹</button><span id="lesnaam"></span></span><span><button id="terugl">Uitleg</button><button id="dicht">Stoppen</button></span></div><div class="balk"><i id="vg"></i></div></div></div>
   <div class="stap" id="stap"><div class="w" id="inh"></div></div>
+  <div class="stap" id="kijks" style="display:none"><div class="w" id="kijki"></div></div>
   <div class="lv" id="lv"><div class="w"><div id="ul" aria-live="polite"></div><div class="kr"><button class="knop licht" id="over">Weet ik niet</button><button class="knop" id="door">Verder</button></div></div></div>
+  <div class="lv" id="kijkv" style="display:none"><div class="w blader"><button id="kl" aria-label="Vorige">‹</button><span id="kn" aria-live="polite"></span><button id="kr" aria-label="Volgende">›</button><button class="knop licht" id="kt"></button></div></div>
 </div>
 <dialog class="blad" id="blad"></dialog>
 <style>
-.stelv{display:block;width:100%;min-height:50px;margin-top:22px;border:2px dashed var(--lijn);border-radius:10px;background:none;font-weight:600;font-size:16px}
+.lt .r>span:last-child{white-space:nowrap;flex:none}#lesnaam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#kijki .opt{margin:0;min-height:0}.lnm{display:flex;align-items:center;gap:4px;min-width:0}#vorige{font-size:30px;line-height:1;min-width:44px;min-height:44px;margin-left:-14px;padding:0 0 4px;text-decoration:none}.blader{display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center;text-align:center;font-weight:600}.blader #kl,.blader #kr{font-size:32px;line-height:1;padding:0 0 5px;min-height:52px;border:0;border-radius:10px;background:var(--ink);color:var(--bg)}.blader button:disabled{opacity:.25}.blader #kt{grid-column:1/-1}.uitslag{font-weight:600;margin:0 0 6px}.uitslag.g{color:var(--blauwt)}.uitslag.f{color:var(--roodt)}.stelv{display:block;width:100%;min-height:50px;margin-top:22px;border:2px dashed var(--lijn);border-radius:10px;background:none;font-weight:600;font-size:16px}
 #praat h2{margin-bottom:4px}#berichten{display:grid;gap:10px;margin:14px 0}#berichten p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .ik{justify-self:end;background:var(--geel);color:var(--op);border-radius:14px 14px 3px 14px;padding:10px 14px;max-width:88%}.hij{background:var(--vlak);border-radius:14px 14px 14px 3px;padding:12px 14px}
 #snel{display:flex;flex-wrap:wrap;gap:8px}#snel button{border:2px solid var(--lijn);border-radius:20px;background:none;min-height:44px;padding:4px 14px;font-size:15px;font-weight:500}
@@ -167,7 +169,7 @@ input[type=range]{border:0;padding:0;accent-color:var(--blauw);background:none;h
 <dialog class="blad" id="praat" aria-labelledby="praatt"><h2 id="praatt">Vraag maar</h2><p class="klein" id="praato" style="margin:0"></p><div id="berichten" aria-live="polite"></div><div id="snel"></div>
 <form class="regel" id="praatf"><input id="praati" maxlength="500" autocomplete="off" aria-label="Jouw vraag" placeholder="Wat snap je niet?"><button class="knop" style="width:auto;margin:0" id="praatk">Vraag</button></form><button class="knop licht" id="praatd">Terug naar de les</button></dialog>
 
-<script>window.RFNR=6;
+<script>window.RFNR=7;
 // Alle leerstof staat hier. De app (index.html) hoeft niet te veranderen om lessen toe te voegen.
 // Wijzig een bestaand id nooit: voortgang en fouten hangen eraan.
 // DELEN: het leerpad. Een les zonder inhoud in LESSEN toont de app als "komt nog".
@@ -556,8 +558,11 @@ function leren(){
 const wens=t=>zet('wens','w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{tekst:t,sinds:Date.now()});
 const start=id=>location.hash=id.startsWith('toets-')?id:'les-'+id;
 $('paden').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const id=b.dataset.n,k=lijstje.flatMap(d=>d.k).find(k=>k.id==id),nu=plat.find(k=>!klaar(k.id));
-  if(!k.later&&(klaar(id)||k===nu)){const n=beurt().length;
-    if(!n||klaar(id)||k.toets||loopt('les-'+id)||S.les[id]?.stap)return start(id);
+  if(!k.later&&klaar(id)){const h=(k.toets?'':'les-')+id,b=loopt(h),kan=!k.toets||S.sessie[h]?.log?.length;
+    $('blad').innerHTML=`<h2>${k.naam}</h2><p style="margin-top:8px">Deze heb je al gedaan.</p>${kan&&!b?'<button class="knop" id="b1">Terugkijken</button>':''}<button class="knop ${kan&&!b?'licht':''}" id="b2">${b?'Ga verder':'Opnieuw doen'}</button>${b?'<button class="knop licht" id="b3">Opnieuw beginnen</button>':''}<button class="knop licht" id="b0">Sluiten</button>`;
+    $('blad').showModal();$('b0').onclick=()=>$('blad').close();if($('b1'))$('b1').onclick=()=>{$('blad').close();location.hash='kijk-'+h};$('b2').onclick=()=>{$('blad').close();start(id)};if($('b3'))$('b3').onclick=()=>{zet('sessie',h,{weg:true});$('blad').close();start(id)};return}
+  if(!k.later&&k===nu){const n=beurt().length;
+    if(!n||k.toets||loopt('les-'+id)||S.les[id]?.stap)return start(id);
     $('blad').innerHTML=`<h2>Eerst even ophalen?</h2><p style="margin-top:8px">Er ${n==1?'staat':'staan'} nog ${vr(n)} van eerder klaar. Doe je die eerst, dan onthoud je de oude stof en landt de nieuwe beter.</p><button class="knop" id="b1">Haal eerst op</button><button class="knop licht" id="b0">Meteen de nieuwe les</button>`;
     $('blad').showModal();$('b1').onclick=()=>{$('blad').close();location.hash='herhaal'};$('b0').onclick=()=>{$('blad').close();start(id)};return}
   $('blad').innerHTML=`<h2>${k.naam}</h2>`+(k.later?`<p style="margin-top:8px">${k.toets?'Deze toets komt zodra alle lessen van dit deel er zijn.':'Deze les is nog niet gemaakt.'}</p>${k.toets?'':'<button class="knop" id="b1">Zet op mijn lijst</button>'}`:`<p style="margin-top:8px">Deze les bouwt voort op ${nu.naam.toLowerCase()}.</p><button class="knop" id="b1">Toch openen</button>`)+'<button class="knop licht" id="b0">Sluiten</button>';
@@ -622,21 +627,41 @@ let Z=null,fase='',kijk=null;
 const FM=k=>a=>a[Math.floor(k()*a.length)],echt=c=>c.s.maak?{...c.s,...c.s.maak(FM(dob(c.z)))}:c.s,zaad=()=>1+Math.floor(Math.random()*2e9);
 const foutOpen=()=>Object.entries(S.fout).filter(([i,f])=>!f.weg&&vraag(i)),ALLES=[...LESSEN,...ZAKEN],vraag=id=>{for(const l of ALLES){const s=l.stappen.find(s=>s.id===id);if(s)return{s,id}}};
 const geleerd=()=>LESSEN.filter(l=>klaar(l.id)).flatMap(toetsen);
-function begin(soort,titel,q,x={}){if(!q.length)return void(location.hash='oefenen');q.forEach(c=>c.z??=zaad());Z={soort,titel,q,tot:q.length,af:0,eerst:0,vragen:q.filter(a=>a.id).length,mis:new Set(),plek:location.hash.slice(1),...x};
-  $('lesnaam').textContent=titel;$('les').hidden=false;document.body.style.overflow='hidden';for(const e of['header','main','nav'])document.querySelector(e).inert=true;stap()}
+function begin(soort,titel,q,x={}){if(!q.length)return void(location.hash='oefenen');q.forEach(c=>c.z??=zaad());Z={soort,titel,q,tot:q.length,af:0,eerst:0,vragen:q.filter(a=>a.id).length,mis:new Set(),log:[],kijk:null,plek:location.hash.slice(1),...x};kijkUit();
+  $('lesnaam').textContent=titel;$('les').hidden=false;document.body.style.overflow='hidden';for(const e of['header','main','nav'])document.querySelector(e).inert=true;if(soort!='kijk')stap()}
+// Het logboek: elke stap die je gehad hebt, met wat je antwoordde. Daarmee kun je terugbladeren.
+const kort=()=>Z.log.map(c=>({v:c.id||'',l:c.l||'',nr:c.nr??-1,z:c.z,ok:c.ok??-1,k:c.k??-1})),noteer=(c,ok)=>{if(!c.her)Z.log.push({s:c.s,id:c.id,l:c.l,nr:c.nr,z:c.z,ok,k:c.k})};
+const uitLog=L=>(L||[]).map(c=>{const s=c.v?vraag(c.v)?.s:ALLES.find(l=>l.id==c.l)?.stappen[c.nr];return s&&{s,id:s.id,l:c.l||undefined,nr:c.nr<0?undefined:c.nr,z:c.z,ok:c.ok<0?undefined:c.ok,k:c.k<0?undefined:c.k}}).filter(Boolean);
 // Elke stap wordt bewaard, ook de vragen die nog terugkomen. Zo ga je op elk toestel precies verder.
 const bewaar=()=>{const c=Z.q[0],na=c&&fase=='uitleg'&&c.id?(c.uit?Z.q.slice(1):[...Z.q.slice(1),{...c,her:1,uit:undefined,z:zaad()}]):Z.q;
-  zet('sessie',Z.plek,{soort:Z.soort,titel:Z.titel,tot:Z.tot,af:Z.af+(na.length<Z.q.length?1:0),eerst:Z.eerst,vragen:Z.vragen,mis:[...Z.mis],les:Z.id||'',vs:VERSIE,q:na.map(c=>({v:c.id||'',l:c.l||'',nr:c.nr??-1,her:c.her?1:0,z:c.z}))})};
+  zet('sessie',Z.plek,{soort:Z.soort,titel:Z.titel,tot:Z.tot,af:Z.af+(na.length<Z.q.length?1:0),eerst:Z.eerst,vragen:Z.vragen,mis:[...Z.mis],les:Z.id||'',vs:VERSIE,log:kort(),q:na.map(c=>({v:c.id||'',l:c.l||'',nr:c.nr??-1,her:c.her?1:0,z:c.z}))})};
 function hervat(h){const o=S.sessie[h];if(!o||o.weg||!o.q||o.vs!==VERSIE)return false;const q=o.q.map(c=>{const s=c.v?vraag(c.v)?.s:ALLES.find(l=>l.id==c.l)?.stappen[c.nr];return s&&{s,id:s.id,l:c.l||undefined,nr:c.nr<0?undefined:c.nr,her:c.her||undefined,z:c.z}});
-  if(!q.length||q.some(x=>!x)){return false}begin(o.soort,o.titel,q,{tot:o.tot,af:o.af,eerst:o.eerst,vragen:o.vragen,mis:new Set(o.mis),id:o.les||undefined});return true}
+  if(!q.length||q.some(x=>!x)){return false}begin(o.soort,o.titel,q,{tot:o.tot,af:o.af,eerst:o.eerst,vragen:o.vragen,mis:new Set(o.mis),log:uitLog(o.log),id:o.les||undefined});return true}
 const loopt=h=>S.sessie[h]&&!S.sessie[h].weg&&S.sessie[h].vs===VERSIE;
 // De uitleg die bij deze vraag hoort: alles wat er in dezelfde les voor staat, het laatste eerst.
 const uitlegBij=c=>{const l=ALLES.find(l=>l.stappen.some(s=>s.id===c.id));return l?l.stappen.slice(0,l.stappen.findIndex(s=>s.id===c.id)).filter(s=>s.t=='lees').reverse():[]};
 $('terugl').onclick=()=>{$('blad').innerHTML='<h2>Uitleg bij deze vraag</h2>'+uitlegBij(Z.q[0]).slice(0,4).map(s=>`<h3>${s.kop}</h3>${s.beeld?`<div class="plaat">${BEELD[s.beeld]}</div>`:''}${s.tekst}`).join('')+'<button class="knop" id="b0">Terug naar de vraag</button>';$('blad').showModal();$('blad').scrollTop=0;$('b0').onclick=()=>$('blad').close()};
-function sluit(){if($('les').hidden)return;Z=null;$('les').hidden=true;document.body.style.overflow='';for(const e of['header','main','nav'])document.querySelector(e).inert=false}
+// Terugkijken: blader met de pijlen door alles wat je gehad hebt. De stap waar je was, blijft ondertussen staan.
+const nu=()=>Z.kijk!=null?Z.log[Z.kijk]:Z.q[0],wissel=aan=>{for(const[i,a]of[['stap',!aan],['lv',!aan],['kijks',aan],['kijkv',aan]])$(i).style.display=a?'':'none'};
+function kijkUit(){if(Z)Z.kijk=null;wissel(false);$('kijki').innerHTML=''}
+function toonKijk(n){Z.kijk=n;const c=Z.log[n],s=c.e=echt(c),los=Z.soort=='kijk',v=$('kijki'),j=juist(s);wissel(true);$('kijks').scrollTop=0;
+  v.innerHTML=(c.ok==null?'':`<p class="uitslag ${c.ok?'g':'f'}">${c.ok?'Had je goed':'Had je eerst fout'}</p>`)+(s.beeld&&!s.id?`<div class="plaat">${BEELD[s.beeld]}</div>`:'')+`<h2 tabindex="-1">${s.kop||s.vraag}</h2>`+(s.beeld&&s.id?`<div class="plaat">${BEELD[s.beeld]}</div>`:'')+(s.tekst||'')+
+   (s.t=='kies'||s.t=='speur'?`<div class="opties" style="display:grid;gap:10px;margin:14px 0">${s.opties.map((o,i)=>`<div class="opt ${i==s.goed?'goed':i==c.k?'mis':''}">${o}${i==s.goed?' <b>(juist)</b>':i==c.k?' <b>(jouw antwoord)</b>':''}</div>`).join('')}</div>`:s.t=='beeld'?`<div class="plaat">${BEELD[s.opties[s.goed]]}</div><p><b>Juist:</b> ${j}</p>`:s.id&&j?`<p><b>Juist:</b> ${j}</p>`:'')+(s.id?`<p>${s.uitleg}</p>`:'');
+  if(s.t=='speel'){const d=document.createElement('div');v.append(d);SOORT.speel(d,s)}
+  v.insertAdjacentHTML('beforeend','<button class="stelv">Stel een vraag hierover</button>');v.lastElementChild.onclick=openPraat;
+  $('kn').textContent=`${n+1} van ${Z.log.length}`;$('kl').disabled=!n;$('kr').disabled=n==Z.log.length-1;$('kt').textContent=los?'Opnieuw doen':fase=='einde'?'Terug naar de uitslag':'Terug naar waar je was';v.querySelector('h2').focus({preventScroll:true})}
+$('vorige').onclick=()=>toonKijk(Z.log.length-(fase=='uitleg'?2:1));$('kl').onclick=()=>toonKijk(Z.kijk-1);$('kr').onclick=()=>toonKijk(Z.kijk+1);
+$('kt').onclick=()=>Z.soort=='kijk'?nogEens():kijkUit();
+function nogEens(){const h=Z.plek.replace(/^kijk-/,''),L=Z.log.filter(c=>c.id);
+  if(h=='herhaal'||h=='fouten'){const t=Z.titel;if(location.hash!='#'+h)history.replaceState(null,'','#'+h);return begin('herhaal',t,hus(L.map(({s,id})=>({s,id}))))}
+  if(location.hash=='#'+h)ga();else location.replace('#'+h)}
+// Terugkijken naar iets wat je eerder hebt afgerond. Is er geen logboek meer, dan zie je de hele les.
+function kijkOud(h){const o=S.sessie[h],l=les(h.slice(4));let L=o?.vs===VERSIE?uitLog(o.log):[];if(!L.length&&h.startsWith('les-')&&l)L=l.stappen.map((s,nr)=>({s,id:s.id,nr,l:l.id,z:zaad()}));if(!L.length)return false;
+  begin('kijk',o?.titel||l.titel,L);Z.log=L;Z.q=[];$('vorige').hidden=$('terugl').hidden=true;$('vg').style.width='100%';toonKijk(0);return true}
+function sluit(){if($('les').hidden)return;kijkUit();Z=null;$('les').hidden=true;document.body.style.overflow='';for(const e of['header','main','nav'])document.querySelector(e).inert=false}
 function stap(){
   const c=Z.q[0],i=$('inh');kijk=null;$('ul').innerHTML='';$('lv').className='lv';$('vg').style.width=Z.af/Z.tot*100+'%';$('stap').scrollTop=0;
-  if(!c)return einde();const s=c.e=echt(c),toets=!!s.id;fase=toets?'antwoord':'lees';bewaar();
+  if(!c)return einde();const s=c.e=echt(c),toets=!!s.id;fase=toets?'antwoord':'lees';$('vorige').hidden=!Z.log.length;bewaar();
   i.innerHTML=(c.her?'<p class="her">Deze had je net fout. Nog een keer.</p>':'')+(s.beeld&&!toets?`<div class="plaat">${BEELD[s.beeld]}</div>`:'')+`<h2 tabindex="-1">${s.kop||s.vraag}</h2>`+(s.beeld&&toets?`<div class="plaat">${BEELD[s.beeld]}</div>`:'')+(s.tekst||'')+'<div id="vak"></div>';
   $('over').hidden=!toets;$('terugl').hidden=!toets||!uitlegBij(c).length;$('over').parentElement.style.gridTemplateColumns=toets?'':'1fr';knop(toets?'Controleer':'Verder',!toets);
   if(s.t!='lees')SOORT[s.t]($('vak'),s);
@@ -644,7 +669,7 @@ function stap(){
 }
 const knop=(t,aan=true)=>{$('door').textContent=t;$('door').disabled=!aan};
 const kiesuit=(v,s,html)=>{let k=-1;v.innerHTML=html;const B=[...v.querySelectorAll('.opt')];B.forEach(b=>b.onclick=()=>{k=+b.dataset.k;B.forEach(x=>x.setAttribute('aria-pressed',x==b));knop('Controleer')});
-  kijk=()=>{B.forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed',false);if(+b.dataset.k==s.goed)b.classList.add('goed');else if(+b.dataset.k==k)b.classList.add('mis')});return k==s.goed}};
+  kijk=()=>{B.forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed',false);if(+b.dataset.k==s.goed)b.classList.add('goed');else if(+b.dataset.k==k)b.classList.add('mis')});if(k>=0)Z.q[0].k=k;return k==s.goed}};
 const SOORT={
  speel(v,s){s.teken=='smith'?smith(v,s):v.append(schuif(s).h)},
  smith(v,s){const q=smith(v,s,()=>knop('Controleer'));kijk=()=>{v.querySelectorAll('input').forEach(i=>i.disabled=true);return q()<=s.doel}},
@@ -669,7 +694,7 @@ const SOORT={
   kijk=()=>{v.querySelectorAll('.opt').forEach(b=>b.disabled=true);return false}}
 };
 const juist=s=>s.t=='reken'?`${String(s.antwoord).replace('.',',').replace('-','−')} ${s.eenheid}`:s.t=='volg'?s.goed.join(s.zin?' en ':', '):s.t=='koppel'?s.paren.map(x=>x.join(' = ')).join(', '):s.t=='kies'?s.opties[s.goed]:s.t=='beeld'?s.namen[s.goed]:s.t=='speur'?s.opties[s.goed]:s.juist||'';
-function oordeel(ok){const c=Z.q[0],s=c.e,f=S.fout[c.id];fase='uitleg';if(!c.her)onthoud(c.id,ok,Z.soort);
+function oordeel(ok){const c=Z.q[0],s=c.e,f=S.fout[c.id];fase='uitleg';if(!c.her)onthoud(c.id,ok,Z.soort);noteer(c,ok?1:0);$('vorige').hidden=Z.log.length<2;
   if(ok){if(!c.her)Z.eerst++;if(!c.her&&Z.soort!='les'&&f&&!f.weg){const g=(f.goed||0)+1;zet('fout',c.id,g>=2?{weg:true}:{goed:g,terug:Date.now()+DAG})}}
   else{Z.mis.add(c.id);zet('fout',c.id,{goed:0,terug:Date.now()})}
   c.uit=ok;$('lv').className='lv '+(ok?'goed':'fout');const j=juist(s);
@@ -681,14 +706,14 @@ async function anders(s,b){const p=document.createElement('p');p.style.whiteSpac
 
 /* ---------- Vragen stellen bij een stap. Op het web antwoordt Claude hier; in de Android-app opent de Claude-app met je vraag. ---------- */
 let stopP=null;const kaal=t=>{const d=document.createElement('div');d.innerHTML=t.replace(/<\/p>|<br>/g,' ');return d.textContent.trim()};
-const pid=()=>{const c=Z.q[0];return c.id||(c.l||'x')+'-uitleg-'+c.nr};
-function rondom(){const c=Z.q[0],s=c.e,af=fase=='uitleg',l=ALLES.find(l=>l.stappen.includes(c.s)),n=l?l.stappen.indexOf(c.s):0,U=l?l.stappen.slice(0,n).filter(x=>x.t=='lees').slice(-3).map(x=>x.kop+': '+kaal(x.tekst)).join('\n'):'';
+const pid=()=>{const c=nu();return c.id||(c.l||'x')+'-uitleg-'+c.nr};
+function rondom(){const c=nu(),s=c.e,af=Z.kijk!=null||fase=='uitleg',l=ALLES.find(l=>l.stappen.includes(c.s)),n=l?l.stappen.indexOf(c.s):0,U=l?l.stappen.slice(0,n).filter(x=>x.t=='lees').slice(-3).map(x=>x.kop+': '+kaal(x.tekst)).join('\n'):'';
   return`Je helpt een beginnende student elektrotechniek die radiofrequentie (RF) leert, met interesse in zorg en communicatie. Hij wil vooral snappen hoe het werkt en maar een beetje rekenen. Antwoord in het Nederlands, in gewone taal, hooguit 120 woorden, platte tekst zonder opmaak. Gebruik graag een alledaagse vergelijking. Weet je iets niet zeker, zeg dat dan. Geef geen medisch advies.
 Les: ${Z.titel}
 ${s.id?`Vraag in de les: ${s.vraag}${s.opties&&s.t!='beeld'?'\nOpties: '+s.opties.join(' / '):''}\nJuist antwoord: ${juist(s)||'volgt uit de uitleg'}\nUitleg: ${s.uitleg}\n${af?'Hij heeft de vraag al beantwoord, dus je mag alles bespreken.':'Hij heeft de vraag NOG NIET beantwoord. Verklap het juiste antwoord niet. Leg uit wat hij nodig heeft en help hem het zelf te vinden.'}`:`Hij leest nu: ${s.kop}. ${kaal(s.tekst||'')}`}
 Eerder uitgelegd:\n${U}`}
 function toonPraat(extra){const B=S.praat[pid()]?.b||[];$('berichten').replaceChildren(...[...B,...(extra?[extra]:[])].flatMap(b=>[['ik',b.v],['hij',b.a]].filter(x=>x[1]!=null).map(([k,t])=>{const p=document.createElement('p');p.className=k;p.textContent=t;return p})));return $('berichten').lastElementChild}
-function openPraat(){const s=Z.q[0].e;$('praato').textContent=(s.vraag||s.kop);toonPraat();
+function openPraat(){const s=nu().e;$('praato').textContent=(s.vraag||s.kop);toonPraat();
   const app=!!window.RFApp?.vraag,kan=app||vraagClaude;$('praatk').textContent=app?'Naar Claude':'Vraag';$('praatf').hidden=$('snel').hidden=!kan;
   if(!kan){const p=document.createElement('p');p.textContent='Vragen stellen lukt hier nu niet. Open de app in Claude en log in.';$('berichten').append(p)}
   $('snel').innerHTML=(s.id&&fase!='uitleg'?['Geef me een hint','Wat bedoelen ze hiermee?','Leg het simpeler uit']:['Waarom is dat zo?','Geef een voorbeeld','Waar kom ik dit tegen in de zorg?']).map(t=>`<button type="button">${t}</button>`).join('');
@@ -705,12 +730,13 @@ $('praatd').onclick=()=>$('praat').close();$('praat').onclick=e=>{if(e.target===
 
 $('over').onclick=()=>{if(fase=='antwoord'){fase='uitleg';kijk?.();oordeel(false)}};
 $('door').onclick=()=>{if($('door').disabled)return;if(fase=='antwoord')return oordeel(kijk());if(fase=='einde')return void(location.hash=Z.soort=='herhaal'||Z.soort=='zaak'?'oefenen':'leren');
-  const c=Z.q.shift();if(c.id&&!c.uit)Z.q.push({s:c.s,id:c.id,l:c.l,her:1,z:zaad()});else Z.af++;
+  const c=Z.q.shift();if(!c.id)noteer(c);if(c.id&&!c.uit)Z.q.push({s:c.s,id:c.id,l:c.l,her:1,z:zaad()});else Z.af++;
   if(Z.soort=='les'&&!c.her&&c.nr!=null&&!klaar(Z.id))zet('les',Z.id,{stap:c.nr+1});stap()};
-function einde(){fase='einde';$('terugl').hidden=true;zet('sessie',Z.plek,{weg:true});$('vg').style.width='100%';const xp=10+Z.eerst,voor=reeks();punten(xp,1);const r=reeks(),eerder=0;if(Z.soort=='zaak')zet('thuis',Z.plek,{klaar:Date.now()});if(Z.id&&!Z.id.startsWith('zaak-'))zet('les',Z.id,{stap:0,klaar:S.les[Z.id]?.klaar||Date.now()});
-  const nieuw=!voor.klaar;$('inh').innerHTML=`<div class="slot"><div class="dipg">${dip('feest')}</div><h2 tabindex="-1">${Z.soort=='herhaal'?'Weer opgefrist':Z.soort=='toets'?'Toets afgerond':Z.soort=='zaak'?'Zaak opgelost':'Les afgerond'}</h2><div class="cijfers" style="text-align:left"><div><b>+${xp}</b>punten</div><div><b>${Z.eerst}/${Z.vragen}</b>in één keer goed</div><div><b>${r.n}</b>${r.n==1?'dag':'dagen'} op rij</div></div>${Z.mis.size?`<p>${Z.mis.size==1?'Eén vraag was':Z.mis.size+' vragen waren'} lastig. Die ${Z.mis.size==1?'staat':'staan'} klaar bij Oefenen tot je ze twee keer goed hebt.</p>`:''}${Z.soort!='zaak'&&wanneer()?`<p>${wanneer()}</p>`:''}${nieuw?`<p><b>Vandaag telt mee voor je reeks.</b></p>`:''}</div>`;
+function einde(){fase='einde';$('terugl').hidden=$('vorige').hidden=true;zet('sessie',Z.plek,{weg:true,vs:VERSIE,titel:Z.titel,log:kort()});$('vg').style.width='100%';const xp=10+Z.eerst,voor=reeks();punten(xp,1);const r=reeks(),eerder=0;if(Z.soort=='zaak')zet('thuis',Z.plek,{klaar:Date.now()});if(Z.id&&!Z.id.startsWith('zaak-'))zet('les',Z.id,{stap:0,klaar:S.les[Z.id]?.klaar||Date.now()});
+  const nieuw=!voor.klaar;$('inh').innerHTML=`<div class="slot"><div class="dipg">${dip('feest')}</div><h2 tabindex="-1">${Z.soort=='herhaal'?'Weer opgefrist':Z.soort=='toets'?'Toets afgerond':Z.soort=='zaak'?'Zaak opgelost':'Les afgerond'}</h2><div class="cijfers" style="text-align:left"><div><b>+${xp}</b>punten</div><div><b>${Z.eerst}/${Z.vragen}</b>in één keer goed</div><div><b>${r.n}</b>${r.n==1?'dag':'dagen'} op rij</div></div>${Z.mis.size?`<p>${Z.mis.size==1?'Eén vraag was':Z.mis.size+' vragen waren'} lastig. Die ${Z.mis.size==1?'staat':'staan'} klaar bij Oefenen tot je ze twee keer goed hebt.</p>`:''}${Z.soort!='zaak'&&wanneer()?`<p>${wanneer()}</p>`:''}${nieuw?`<p><b>Vandaag telt mee voor je reeks.</b></p>`:''}<div class="twee"><button class="knop licht" id="kijkt">Terugkijken</button><button class="knop licht" id="nogm">Opnieuw doen</button></div></div>`;$('kijkt').onclick=()=>toonKijk(0);$('nogm').onclick=nogEens;
   $('over').hidden=true;$('over').parentElement.style.gridTemplateColumns='1fr';knop('Klaar');$('inh').querySelector('h2').focus({preventScroll:true})}
-$('dicht').onclick=()=>location.hash=Z?.soort=='herhaal'||Z?.soort=='zaak'?'oefenen':'leren';
+$('dicht').onclick=()=>location.hash=Z?.soort=='herhaal'||Z?.soort=='zaak'||/^kijk-(herhaal|fouten|zaak)/.test(Z?.plek)?'oefenen':'leren';
+addEventListener('keydown',e=>{if(Z?.kijk!=null&&!$('praat').open&&e.target.tagName!='INPUT'){if(e.key=='ArrowLeft'&&!$('kl').disabled)$('kl').click();if(e.key=='ArrowRight'&&!$('kr').disabled)$('kr').click()}});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&Z&&!$('blad').open&&!$('praat').open)$('dicht').click()});
 
 /* ---------- Oefenen: fouten, herhaling en kaarten (terug na 1, 3, 7, 14 en 30 dagen) ---------- */
@@ -720,7 +746,7 @@ function oefen(){const o=$('oef'),A=alle(),F=foutOpen(),nuF=F.filter(f=>(f[1].te
   if(ronde)return kaartje(A);const nB=beurt().length+zaakFout().length;
   o.innerHTML=`<div class="blok"><h2>Fouten herhalen</h2><p>${F.length?`${F.length} ${F.length==1?'vraag staat':'vragen staan'} open${nuF.length<F.length?`, waarvan ${nuF.length} voor nu`:''}. Twee keer goed en hij verdwijnt.`:'Geen open fouten. Wat je fout doet in een les, komt hier te staan.'}</p>${F.length?`<button class="knop" id="of">${loopt('fouten')?'Ga verder':'Herhaal fouten'}</button>`:''}</div>
   <div class="blok"><h2>Praktijkzaken</h2><p>Zoek uit wat er misgaat, met een spectrumanalyzer en een Smith-kaart.</p>${ZAKEN.map(z=>`<button class="les2" data-h="zaak-${z.id}"><span><b>${z.titel}</b><br>${z.over}</span><span>${loopt('zaak-'+z.id)?'Ga verder':S.thuis['zaak-'+z.id]?'Opgelost':z.min+' min'}</span></button>`).join('')}</div>
-  ${A.length?`<div class="blok"><h2>Ophalen</h2><p>${nB?vr(nB)+' van eerder '+(nB==1?'is':'zijn')+' aan de beurt.':'Voor nu alles opgehaald. '+wanneer()} Weet je een vraag nog, dan komt hij terug na 3, 7, 14, 30 en 60 dagen. Weet je hem niet meer, dan zie je hem morgen weer.</p><button class="knop ${nB?'':'licht'}" id="os">${loopt('herhaal')?'Ga verder':nB?'Haal op':'Toch extra oefenen'}</button></div>
+  ${A.length?`<div class="blok"><h2>Ophalen</h2><p>${nB?vr(nB)+' van eerder '+(nB==1?'is':'zijn')+' aan de beurt.':'Voor nu alles opgehaald. '+wanneer()} Weet je een vraag nog, dan komt hij terug na 3, 7, 14, 30 en 60 dagen. Weet je hem niet meer, dan zie je hem morgen weer.</p><button class="knop ${nB?'':'licht'}" id="os">${loopt('herhaal')?'Ga verder':nB?'Haal op':'Toch extra oefenen'}</button>${!loopt('herhaal')&&S.sessie.herhaal?.log?.length?'<button class="knop licht" data-h="kijk-herhaal">Vorige keer terugkijken</button>':''}</div>
   <div class="blok"><h2>Kaarten</h2><p>${Kk.length?`${Kk.length} ${Kk.length==1?'kaart is':'kaarten zijn'} aan de beurt.`:'Voor nu alles herhaald. Kaarten komen vanzelf terug.'}</p><button class="knop ${Kk.length?'':'licht'}" id="ok">${Kk.length?'Draai kaarten':'Toch alle kaarten'}</button></div>`:''}${sterk()}${thuis()}`;
   if($('of'))$('of').onclick=()=>location.hash='fouten';if($('os'))$('os').onclick=()=>location.hash='herhaal';if($('ok'))$('ok').onclick=()=>{rij=(Kk.length?Kk:A).map(k=>k.id);ronde=true;om=false;oefen()}}
 // Per les: hoe vast de stof zit. Elke keer dat je een vraag na een pauze nog weet, groeit de balk.
@@ -769,6 +795,7 @@ function ververs(){top();leren();widgetKnop();if(!$('v-reeks').hidden)reeksV();i
 let eerst=true;
 function ga(){const h=location.hash.slice(1)||'leren';
   if(h.startsWith('les-')&&les(h.slice(4))){const l=les(h.slice(4)),v=S.les[l.id],van=v&&!v.klaar?Math.min(v.stap||0,l.stappen.length-1):0;ververs();if(hervat(h))return;const Q=l.stappen.map((s,nr)=>({s,id:s.id,nr,l:l.id}));return begin('les',l.titel,Q.slice(van),{id:l.id,tot:Q.length,af:van,vragen:Q.slice(van).filter(q=>q.id).length})}
+  if(h.startsWith('kijk-')){ververs();if(kijkOud(h.slice(5)))return;location.replace('#leren');return}
   if(h.startsWith('zaak-')){const l=ZAKEN.find(z=>z.id==h.slice(5));if(l){ververs();if(hervat(h))return;return begin('zaak',l.titel,l.stappen.map((s,nr)=>({s,id:s.id,nr,l:l.id})))}}
   if(h.startsWith('toets-')){const d=lijstje[+h.slice(6)-1];if(d&&!d.k.at(-1).later){ververs();if(hervat(h))return;return begin('toets','Eindtoets: '+d.naam,hus(d.k.filter(k=>!k.toets).flatMap(k=>toetsen(les(k.id)))).slice(0,12),{id:h})}}
   if(h=='fouten'||h=='herhaal'){ververs();if(hervat(h))return;const F=foutOpen().sort((a,b)=>(a[1].terug||0)-(b[1].terug||0)).map(f=>vraag(f[0]));
